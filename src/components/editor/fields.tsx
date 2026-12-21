@@ -111,7 +111,7 @@ export function SearchPick({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} className="h-auto min-h-11 w-full justify-between whitespace-normal bg-card text-left font-medium">
+        <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={buttonLabel} className="h-auto min-h-11 w-full justify-between whitespace-normal bg-card text-left font-medium">
           <span className="min-w-0">{buttonLabel}</span>
           <ChevronsUpDown className="opacity-60" aria-hidden="true" />
         </Button>

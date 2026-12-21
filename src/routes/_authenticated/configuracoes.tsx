@@ -104,7 +104,7 @@ function Configuracoes() {
   return (
     <>
       <PageTitle title="Ajustes" />
-      <section className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" aria-labelledby="sec-cabecalho">
+      <section className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" aria-labelledby="sec-cabecalho">
         <form onSubmit={onSubmit} className="rounded-2xl border bg-card p-5 shadow-soft" noValidate>
           <h2 id="sec-cabecalho" className="text-xl font-bold">
             Cabeçalho dos documentos

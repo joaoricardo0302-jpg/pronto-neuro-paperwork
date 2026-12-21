@@ -169,7 +169,7 @@ function Editor() {
         <h1 className="text-3xl font-bold tracking-tight">{KIND_INFO[kind].titulo}</h1>
       </div>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
         <div className="space-y-6">
           <section className="rounded-2xl border bg-card p-5 shadow-soft" aria-labelledby="sec-paciente">
             <h2 id="sec-paciente" className="mb-4 text-xl font-bold">
@@ -225,11 +225,11 @@ function Editor() {
             </Field>
           </section>
 
-          <div className="sticky bottom-20 z-20 flex flex-col gap-2 rounded-2xl border bg-card p-3 shadow-sheet sm:flex-row lg:bottom-4">
+          <div className="sticky bottom-20 z-20 flex flex-wrap gap-2 rounded-2xl border bg-card p-3 shadow-sheet lg:bottom-4">
             <Button type="button" size="lg" className="flex-1" onClick={submit} disabled={save.isPending}>
               <Printer aria-hidden="true" /> {save.isPending ? "Salvando..." : "Salvar e imprimir"}
             </Button>
-            <Button type="button" size="lg" variant="outline" onClick={() => setTemplateDialog(true)}>
+            <Button type="button" size="lg" variant="outline" className="flex-1" onClick={() => setTemplateDialog(true)}>
               <BookmarkPlus aria-hidden="true" /> Guardar como modelo
             </Button>
           </div>

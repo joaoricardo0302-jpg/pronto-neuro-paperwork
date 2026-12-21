@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Printer, Trash2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { SheetPreview } from "@/components/DocumentSheet";
 import { KindIcon } from "@/components/kind";
@@ -50,19 +50,21 @@ function Documento() {
   const queryClient = useQueryClient();
   const { data: doc } = useSuspenseQuery(documentQuery(id));
   const { data: clinic } = useSuspenseQuery(clinicQuery(clinicId));
-  const printed = useRef(false);
-
+  // Abre a janela de impressão logo depois de salvar. O aviso "imprimir" sai do endereço
+  // para a janela não abrir de novo ao voltar ou recarregar a página.
   useEffect(() => {
-    if (!imprimir || printed.current) return;
-    printed.current = true;
+    if (!imprimir) return;
     let cancelled = false;
-    void document.fonts.ready.then(() => {
-      if (cancelled) return;
-      void navigate({ to: "/documentos/$id", params: { id }, search: {}, replace: true });
-      window.setTimeout(() => window.print(), 150);
-    });
+    const timer = window.setTimeout(() => {
+      void document.fonts.ready.then(() => {
+        if (cancelled) return;
+        void navigate({ to: "/documentos/$id", params: { id }, search: {}, replace: true });
+        window.print();
+      });
+    }, 200);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [imprimir, id, navigate]);
 
