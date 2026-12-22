@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useIdleSignOut } from "@/hooks/use-idle-sign-out";
 import { supabase } from "@/integrations/supabase/client";
 import { pendingInvitesQuery } from "@/lib/data";
 import { forgetClinic } from "@/lib/session";
@@ -44,6 +45,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     void navigate({ to: "/auth", replace: true });
   }
+
+  useIdleSignOut(() => {
+    void signOut().then(() => toast.info("Sua sessão foi encerrada após 30 minutos sem uso. Entre de novo para continuar."));
+  });
 
   async function accept(inviteId: string) {
     const { error } = await supabase.rpc("accept_invite", { p_invite_id: inviteId });

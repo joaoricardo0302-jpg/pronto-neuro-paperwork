@@ -1,16 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Search, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PatientFormDialog } from "@/components/PatientFormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { patientsQuery, type Patient } from "@/lib/data";
 import { formatAge, formatDateShort, todayISO } from "@/lib/documents";
 
+/** Quantas letras é preciso digitar antes de buscar: a lista de pacientes nunca aparece inteira. */
+const MIN_LETRAS = 2;
+
 export function PatientPicker({ clinicId, patient, onChange }: { clinicId: string; patient: Patient | null; onChange: (patient: Patient | null) => void }) {
   const [search, setSearch] = useState("");
+  const [termo, setTermo] = useState("");
   const [dialog, setDialog] = useState<"closed" | "new" | "edit">("closed");
-  const results = useQuery({ ...patientsQuery(clinicId, search, 8), enabled: !patient });
+
+  // Espera a pessoa parar de digitar antes de consultar o banco.
+  useEffect(() => {
+    const t = setTimeout(() => setTermo(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const buscando = termo.length >= MIN_LETRAS;
+  const results = useQuery({ ...patientsQuery(clinicId, termo, 8), enabled: !patient && buscando });
 
   if (patient) {
     return (
@@ -37,7 +49,8 @@ export function PatientPicker({ clinicId, patient, onChange }: { clinicId: strin
     );
   }
 
-  const rows = results.data?.rows ?? [];
+  const rows = buscando ? (results.data?.rows ?? []) : [];
+  const digitado = search.trim();
   return (
     <div className="space-y-3">
       <div className="relative">
@@ -49,9 +62,11 @@ export function PatientPicker({ clinicId, patient, onChange }: { clinicId: strin
           aria-label="Buscar paciente pelo nome"
           className="pl-10"
           autoComplete="off"
+          maxLength={150}
         />
       </div>
-      {results.isError && <p className="text-sm text-destructive">Não foi possível buscar os pacientes. Confira a internet.</p>}
+      {!buscando && <p className="text-sm text-muted-foreground">Digite pelo menos {MIN_LETRAS} letras do nome para encontrar o paciente.</p>}
+      {buscando && results.isError && <p className="text-sm text-destructive">Não foi possível buscar os pacientes. Confira a internet.</p>}
       {rows.length > 0 && (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {rows.map((p) => (
@@ -70,15 +85,20 @@ export function PatientPicker({ clinicId, patient, onChange }: { clinicId: strin
           ))}
         </ul>
       )}
-      {results.isSuccess && rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {search.trim() ? "Nenhum paciente com esse nome. Cadastre abaixo." : "Ainda não há pacientes cadastrados. Cadastre o primeiro abaixo."}
-        </p>
-      )}
-      <Button type="button" variant="secondary" onClick={() => setDialog("new")}>
-        <UserPlus aria-hidden="true" /> Cadastrar novo paciente
+      {buscando && results.isSuccess && rows.length === 0 && <p className="text-sm text-muted-foreground">Nenhum paciente com esse nome. Cadastre abaixo.</p>}
+      <Button type="button" variant="secondary" onClick={() => setDialog("new")} className="h-auto min-h-10 whitespace-normal text-left">
+        <UserPlus aria-hidden="true" /> {digitado.length >= MIN_LETRAS && buscando && results.isSuccess && rows.length === 0 ? `Cadastrar “${digitado}” como novo paciente` : "Cadastrar novo paciente"}
       </Button>
-      <PatientFormDialog open={dialog === "new"} onOpenChange={(o) => setDialog(o ? "new" : "closed")} clinicId={clinicId} initialName={search.trim()} onSaved={onChange} />
+      <PatientFormDialog
+        open={dialog === "new"}
+        onOpenChange={(o) => setDialog(o ? "new" : "closed")}
+        clinicId={clinicId}
+        initialName={digitado}
+        onSaved={(p) => {
+          setSearch("");
+          onChange(p);
+        }}
+      />
     </div>
   );
 }

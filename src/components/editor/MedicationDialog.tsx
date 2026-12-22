@@ -166,13 +166,14 @@ export function MedicationDialog({
         </DialogHeader>
 
         {!med ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
-            <div className="relative">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-5">
+            <div className="relative shrink-0">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome do medicamento" aria-label="Buscar medicamento" className="pl-10" autoComplete="off" maxLength={120} />
             </div>
             <Chips label="Categoria" options={categorias} value={categoria} allowEmpty onChange={setCategoria} />
-            <ul className="divide-y overflow-hidden rounded-xl border">
+            {/* shrink-0: sem isso a lista é espremida para caber na janela e os itens de baixo ficam cortados, sem rolagem. */}
+            <ul className="shrink-0 divide-y overflow-hidden rounded-xl border">
               {filtrados.map((m) => (
                 <li key={`${m.categoria}-${m.nome}`}>
                   <button
@@ -202,7 +203,7 @@ export function MedicationDialog({
             </ul>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
             {!editing && (
               <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setMed(null)}>
                 <ArrowLeft aria-hidden="true" /> Escolher outro medicamento
