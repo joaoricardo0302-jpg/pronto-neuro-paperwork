@@ -225,14 +225,14 @@ function Editor() {
             </Field>
           </section>
 
-          <div className="sticky bottom-20 z-20 flex flex-wrap gap-2 rounded-2xl border bg-card p-3 shadow-sheet lg:bottom-4">
-            <Button type="button" size="lg" className="flex-1" onClick={submit} disabled={save.isPending}>
+          <div className="sticky bottom-20 z-20 rounded-2xl border bg-card p-3 shadow-sheet lg:bottom-4">
+            <Button type="button" size="lg" className="w-full" onClick={submit} disabled={save.isPending}>
               <Printer aria-hidden="true" /> {save.isPending ? "Salvando..." : "Salvar e imprimir"}
             </Button>
-            <Button type="button" size="lg" variant="outline" className="flex-1" onClick={() => setTemplateDialog(true)}>
-              <BookmarkPlus aria-hidden="true" /> Guardar como modelo
-            </Button>
           </div>
+          <Button type="button" size="lg" variant="outline" className="w-full" onClick={() => setTemplateDialog(true)}>
+            <BookmarkPlus aria-hidden="true" /> Guardar como modelo
+          </Button>
         </div>
 
         <aside className="lg:sticky lg:top-6" aria-label="Prévia do documento">
