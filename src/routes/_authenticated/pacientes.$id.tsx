@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { patientDocumentsQuery, patientQuery } from "@/lib/data";
+import { myRoleQuery, patientDocumentsQuery, patientQuery } from "@/lib/data";
 import { formatAge, formatDateShort, todayISO } from "@/lib/documents";
 
 function Missing({ title }: { title: string }) {
@@ -34,7 +34,9 @@ function Missing({ title }: { title: string }) {
 }
 
 export const Route = createFileRoute("/_authenticated/pacientes/$id")({
-  head: () => ({ meta: [{ title: "Paciente — Letra Clara" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [{ title: "Paciente — Letra Clara" }, { name: "robots", content: "noindex" }],
+  }),
   loader: ({ context, params }) => context.queryClient.ensureQueryData(patientQuery(params.id)),
   notFoundComponent: () => <Missing title="Este paciente não existe mais" />,
   errorComponent: () => <Missing title="Não foi possível abrir o paciente" />,
@@ -43,12 +45,14 @@ export const Route = createFileRoute("/_authenticated/pacientes/$id")({
 
 function Paciente() {
   const { id } = Route.useParams();
-  const { clinicId } = Route.useRouteContext();
+  const { clinicId, userId } = Route.useRouteContext();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: patient } = useSuspenseQuery(patientQuery(id));
   const docs = useQuery(patientDocumentsQuery(id));
   const [editing, setEditing] = useState(false);
+  const isOwner = useQuery(myRoleQuery(clinicId, userId)).data === "medica";
+  const hasDocuments = (docs.data?.length ?? 0) > 0;
 
   const remove = useMutation({
     mutationFn: async () => {
@@ -57,15 +61,23 @@ function Paciente() {
     },
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ["patient", id] });
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ["patients"] }), queryClient.invalidateQueries({ queryKey: ["documents"] })]);
-      toast.success("Paciente apagado.");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["patients"] }),
+        queryClient.invalidateQueries({ queryKey: ["documents"] }),
+      ]);
+      toast.success("Paciente excluído.");
       void navigate({ to: "/pacientes", replace: true });
     },
-    onError: () => toast.error("Não foi possível apagar o paciente."),
+    onError: () =>
+      toast.error(
+        "Não foi possível excluir o paciente. Se ele tiver documentos emitidos, não pode ser excluído.",
+      ),
   });
 
   const details = [
-    patient.birth_date ? `${formatAge(patient.birth_date, todayISO())} · nascimento em ${formatDateShort(patient.birth_date)}` : "",
+    patient.birth_date
+      ? `${formatAge(patient.birth_date, todayISO())} · nascimento em ${formatDateShort(patient.birth_date)}`
+      : "",
     patient.guardian_name ? `Responsável: ${patient.guardian_name}` : "",
     patient.phone ? `Telefone: ${patient.phone}` : "",
     patient.cpf ? `CPF: ${patient.cpf}` : "",
@@ -74,7 +86,10 @@ function Paciente() {
 
   return (
     <div>
-      <Link to="/pacientes" className="mb-4 inline-flex items-center gap-1.5 font-semibold text-primary underline-offset-4 hover:underline">
+      <Link
+        to="/pacientes"
+        className="mb-4 inline-flex items-center gap-1.5 font-semibold text-primary underline-offset-4 hover:underline"
+      >
         <ArrowLeft className="size-4" aria-hidden="true" /> Pacientes
       </Link>
       <section className="rounded-2xl border bg-card p-5 shadow-soft">
@@ -90,33 +105,44 @@ function Paciente() {
             ) : (
               <p className="mt-2 text-muted-foreground">Sem outros dados cadastrados.</p>
             )}
-            {patient.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-muted p-3">{patient.notes}</p>}
+            {patient.notes && (
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-muted p-3">{patient.notes}</p>
+            )}
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil aria-hidden="true" /> Editar
             </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="ghost" className="text-destructive hover:text-destructive">
-                  <Trash2 aria-hidden="true" /> Apagar
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Apagar {patient.name}?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    O cadastro e todos os documentos deste paciente saem do sistema e não poderão ser recuperados.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => remove.mutate()}>Apagar paciente</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            {isOwner && docs.data && !hasDocuments && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" className="text-destructive hover:text-destructive">
+                    <Trash2 aria-hidden="true" /> Excluir
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Excluir {patient.name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      O cadastro deste paciente sai do sistema e não poderá ser recuperado.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => remove.mutate()}>
+                      Excluir paciente
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
           </div>
         </div>
+        {isOwner && hasDocuments && (
+          <p className="mt-4 rounded-xl bg-muted p-3 text-sm">
+            Este paciente tem documentos emitidos e não pode ser excluído.
+          </p>
+        )}
       </section>
 
       <section className="mt-8">
@@ -132,11 +158,18 @@ function Paciente() {
           (docs.data.length > 0 ? (
             <DocumentList rows={docs.data} showPatient={false} />
           ) : (
-            <p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground">Nenhum documento emitido para este paciente ainda.</p>
+            <p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground">
+              Nenhum documento emitido para este paciente ainda.
+            </p>
           ))}
       </section>
 
-      <PatientFormDialog open={editing} onOpenChange={setEditing} clinicId={clinicId} patient={patient} />
+      <PatientFormDialog
+        open={editing}
+        onOpenChange={setEditing}
+        clinicId={clinicId}
+        patient={patient}
+      />
     </div>
   );
 }

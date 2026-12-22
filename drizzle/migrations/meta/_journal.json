@@ -8,6 +8,13 @@
       "when": 1797770562266,
       "tag": "0000_create_clinic_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797971289145,
+      "tag": "0001_harden_access_and_audit",
+      "breakpoints": true
     }
   ]
 }

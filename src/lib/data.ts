@@ -10,7 +10,10 @@ export type Template = Tables<"templates">;
 export type SavedItem = Tables<"saved_items">;
 export type Member = Tables<"clinic_members">;
 export type Invite = Tables<"clinic_invites">;
-export type DocumentRow = Omit<Tables<"documents">, "content" | "kind"> & { content: DocContent; kind: Kind };
+export type DocumentRow = Omit<Tables<"documents">, "content" | "kind"> & {
+  content: DocContent;
+  kind: Kind;
+};
 export interface DocumentListItem {
   id: string;
   kind: Kind;
@@ -33,7 +36,11 @@ export const clinicQuery = (clinicId: string) =>
   queryOptions({
     queryKey: ["clinic", clinicId],
     queryFn: async (): Promise<Clinic> => {
-      const { data, error } = await supabase.from("clinics").select("*").eq("id", clinicId).maybeSingle();
+      const { data, error } = await supabase
+        .from("clinics")
+        .select("*")
+        .eq("id", clinicId)
+        .maybeSingle();
       fail(error);
       if (!data) throw notFound();
       return data;
@@ -56,7 +63,11 @@ export const patientQuery = (id: string) =>
   queryOptions({
     queryKey: ["patient", id],
     queryFn: async (): Promise<Patient> => {
-      const { data, error } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
+      const { data, error } = await supabase
+        .from("patients")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
       fail(error);
       if (!data) throw notFound();
       return data;
@@ -72,7 +83,8 @@ interface DocListRow {
   patient_id: string;
   patients: { name: string } | null;
 }
-const DOC_LIST_COLUMNS = "id, kind, summary, issued_on, created_at, patient_id, patients!inner(name)";
+const DOC_LIST_COLUMNS =
+  "id, kind, summary, issued_on, created_at, patient_id, patients!inner(name)";
 const toListItem = (r: DocListRow): DocumentListItem => ({
   id: r.id,
   kind: r.kind as Kind,
@@ -83,14 +95,23 @@ const toListItem = (r: DocListRow): DocumentListItem => ({
   patient_name: r.patients?.name ?? "",
 });
 
-export const documentsQuery = (clinicId: string, filters: { kind: Kind | ""; search: string; limit: number }) =>
+export const documentsQuery = (
+  clinicId: string,
+  filters: { kind: Kind | ""; search: string; limit: number },
+) =>
   queryOptions({
     queryKey: ["documents", clinicId, filters],
     queryFn: async (): Promise<{ rows: DocumentListItem[]; total: number }> => {
-      let q = supabase.from("documents").select(DOC_LIST_COLUMNS, { count: "exact" }).eq("clinic_id", clinicId);
+      let q = supabase
+        .from("documents")
+        .select(DOC_LIST_COLUMNS, { count: "exact" })
+        .eq("clinic_id", clinicId);
       if (filters.kind) q = q.eq("kind", filters.kind);
       if (filters.search.trim()) q = q.ilike("patients.name", likePattern(filters.search));
-      const { data, error, count } = await q.order("created_at", { ascending: false }).order("id").limit(filters.limit);
+      const { data, error, count } = await q
+        .order("created_at", { ascending: false })
+        .order("id")
+        .limit(filters.limit);
       fail(error);
       return { rows: ((data ?? []) as DocListRow[]).map(toListItem), total: count ?? 0 };
     },
@@ -115,7 +136,11 @@ export const documentQuery = (id: string) =>
   queryOptions({
     queryKey: ["document", id],
     queryFn: async (): Promise<DocumentRow> => {
-      const { data, error } = await supabase.from("documents").select("*").eq("id", id).maybeSingle();
+      const { data, error } = await supabase
+        .from("documents")
+        .select("*")
+        .eq("id", id)
+        .maybeSingle();
       fail(error);
       if (!data) throw notFound();
       return data as unknown as DocumentRow;
@@ -126,7 +151,12 @@ export const templatesQuery = (clinicId: string) =>
   queryOptions({
     queryKey: ["templates", clinicId],
     queryFn: async (): Promise<Template[]> => {
-      const { data, error } = await supabase.from("templates").select("*").eq("clinic_id", clinicId).order("name").limit(500);
+      const { data, error } = await supabase
+        .from("templates")
+        .select("*")
+        .eq("clinic_id", clinicId)
+        .order("name")
+        .limit(500);
       fail(error);
       return data ?? [];
     },
@@ -136,7 +166,12 @@ export const savedItemsQuery = (clinicId: string) =>
   queryOptions({
     queryKey: ["saved_items", clinicId],
     queryFn: async (): Promise<SavedItem[]> => {
-      const { data, error } = await supabase.from("saved_items").select("*").eq("clinic_id", clinicId).order("label").limit(1000);
+      const { data, error } = await supabase
+        .from("saved_items")
+        .select("*")
+        .eq("clinic_id", clinicId)
+        .order("label")
+        .limit(1000);
       fail(error);
       return data ?? [];
     },
@@ -156,6 +191,46 @@ export const teamQuery = (clinicId: string) =>
     },
   });
 
+// Papel de quem entrou. Serve só para mostrar ou esconder botões: quem decide de verdade é o banco.
+export const myRoleQuery = (clinicId: string, userId: string) =>
+  queryOptions({
+    queryKey: ["my_role", clinicId, userId],
+    queryFn: async (): Promise<string> => {
+      const { data, error } = await supabase
+        .from("clinic_members")
+        .select("role")
+        .eq("clinic_id", clinicId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      fail(error);
+      return data?.role ?? "secretaria";
+    },
+    staleTime: 60_000,
+  });
+
+export interface AuditEntry {
+  id: string;
+  user_id: string | null;
+  action: string;
+  table_name: string;
+  created_at: string;
+}
+export const auditQuery = (clinicId: string) =>
+  queryOptions({
+    queryKey: ["audit_log", clinicId],
+    queryFn: async (): Promise<AuditEntry[]> => {
+      const { data, error } = await supabase
+        .from("audit_log")
+        .select("id, user_id, action, table_name, created_at")
+        .eq("clinic_id", clinicId)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .limit(50);
+      fail(error);
+      return data ?? [];
+    },
+  });
+
 export const pendingInvitesQuery = (userId: string) =>
   queryOptions({
     queryKey: ["pending_invites", userId],
@@ -167,7 +242,13 @@ export const pendingInvitesQuery = (userId: string) =>
     staleTime: 60_000,
   });
 
-export async function saveDocument(input: { clinicId: string; patientId: string; kind: Kind; summary: string; content: DocContent }): Promise<string> {
+export async function saveDocument(input: {
+  clinicId: string;
+  patientId: string;
+  kind: Kind;
+  summary: string;
+  content: DocContent;
+}): Promise<string> {
   const { data, error } = await supabase
     .from("documents")
     .insert({

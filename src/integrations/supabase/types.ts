@@ -14,6 +14,37 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          action: string
+          clinic_id: string
+          created_at: string
+          id: string
+          record_id: string
+          table_name: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          clinic_id: string
+          created_at?: string
+          id?: string
+          record_id: string
+          table_name: string
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          clinic_id?: string
+          created_at?: string
+          id?: string
+          record_id?: string
+          table_name?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       clinic_invites: {
         Row: {
           clinic_id: string
