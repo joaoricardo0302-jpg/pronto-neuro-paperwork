@@ -3,6 +3,7 @@ import { notFound } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import type { DocContent, Kind } from "./documents";
+import { NO_FOLDER, untypedDb, type FolderFilter } from "./folders";
 
 export type Clinic = Tables<"clinics">;
 export type Patient = Tables<"patients">;
@@ -13,6 +14,7 @@ export type Invite = Tables<"clinic_invites">;
 export type DocumentRow = Omit<Tables<"documents">, "content" | "kind"> & {
   content: DocContent;
   kind: Kind;
+  folder_id?: string | null;
 };
 export interface DocumentListItem {
   id: string;
@@ -22,6 +24,7 @@ export interface DocumentListItem {
   created_at: string;
   patient_id: string;
   patient_name: string;
+  folder_id: string | null;
 }
 
 export const toJson = (value: unknown) => value as NonNullable<Json>;
@@ -81,10 +84,11 @@ interface DocListRow {
   issued_on: string;
   created_at: string;
   patient_id: string;
+  folder_id?: string | null;
   patients: { name: string } | null;
 }
 const DOC_LIST_COLUMNS =
-  "id, kind, summary, issued_on, created_at, patient_id, patients!inner(name)";
+  "id, kind, summary, issued_on, created_at, patient_id, folder_id, patients!inner(name)";
 const toListItem = (r: DocListRow): DocumentListItem => ({
   id: r.id,
   kind: r.kind as Kind,
@@ -93,27 +97,31 @@ const toListItem = (r: DocListRow): DocumentListItem => ({
   created_at: r.created_at,
   patient_id: r.patient_id,
   patient_name: r.patients?.name ?? "",
+  folder_id: r.folder_id ?? null,
 });
 
 export const documentsQuery = (
   clinicId: string,
-  filters: { kind: Kind | ""; search: string; limit: number },
+  filters: { kind: Kind | ""; search: string; limit: number; folder?: FolderFilter | undefined },
 ) =>
   queryOptions({
     queryKey: ["documents", clinicId, filters],
     queryFn: async (): Promise<{ rows: DocumentListItem[]; total: number }> => {
-      let q = supabase
+      // Cliente sem tipos: `folder_id` ainda não está nos tipos gerados (ver folders.ts).
+      let q = untypedDb
         .from("documents")
         .select(DOC_LIST_COLUMNS, { count: "exact" })
         .eq("clinic_id", clinicId);
       if (filters.kind) q = q.eq("kind", filters.kind);
+      if (filters.folder === NO_FOLDER) q = q.is("folder_id", null);
+      else if (filters.folder) q = q.eq("folder_id", filters.folder);
       if (filters.search.trim()) q = q.ilike("patients.name", likePattern(filters.search));
       const { data, error, count } = await q
         .order("created_at", { ascending: false })
         .order("id")
         .limit(filters.limit);
       fail(error);
-      return { rows: ((data ?? []) as DocListRow[]).map(toListItem), total: count ?? 0 };
+      return { rows: ((data ?? []) as unknown as DocListRow[]).map(toListItem), total: count ?? 0 };
     },
   });
 
@@ -121,14 +129,14 @@ export const patientDocumentsQuery = (patientId: string) =>
   queryOptions({
     queryKey: ["documents", "patient", patientId],
     queryFn: async (): Promise<DocumentListItem[]> => {
-      const { data, error } = await supabase
+      const { data, error } = await untypedDb
         .from("documents")
         .select(DOC_LIST_COLUMNS)
         .eq("patient_id", patientId)
         .order("created_at", { ascending: false })
         .limit(200);
       fail(error);
-      return ((data ?? []) as DocListRow[]).map(toListItem);
+      return ((data ?? []) as unknown as DocListRow[]).map(toListItem);
     },
   });
 
@@ -248,8 +256,9 @@ export async function saveDocument(input: {
   kind: Kind;
   summary: string;
   content: DocContent;
+  folderId?: string | null;
 }): Promise<string> {
-  const { data, error } = await supabase
+  const { data, error } = await untypedDb
     .from("documents")
     .insert({
       clinic_id: input.clinicId,
@@ -258,10 +267,11 @@ export async function saveDocument(input: {
       summary: input.summary,
       content: toJson(input.content),
       issued_on: input.content.date,
+      ...(input.folderId ? { folder_id: input.folderId } : {}),
     })
     .select("id")
     .single();
   fail(error);
   if (!data) throw new Error("Não foi possível salvar.");
-  return data.id;
+  return (data as { id: string }).id;
 }

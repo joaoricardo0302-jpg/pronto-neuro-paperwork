@@ -7,6 +7,7 @@ import { SheetPreview } from "@/components/DocumentSheet";
 import { Field } from "@/components/editor/fields";
 import { BodyForm } from "@/components/editor/forms";
 import { PatientPicker } from "@/components/editor/PatientPicker";
+import { FolderSelect } from "@/components/folders";
 import { KindIcon } from "@/components/kind";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -56,7 +57,7 @@ export const Route = createFileRoute("/_authenticated/novo/$tipo")({
     const patient = patientId ? await qc.ensureQueryData(patientQuery(patientId)).catch(() => null) : null;
     const template = deps.modelo ? templates.find((t) => t.id === deps.modelo) : undefined;
     const body = repeated ? reuseBody(kind, repeated.content.body, today) : template ? reuseBody(kind, template.content, today) : emptyBody(kind, today);
-    return { kind, patient, body, today };
+    return { kind, patient, body, today, folderId: repeated?.folder_id ?? null };
   },
   notFoundComponent: () => (
     <div className="py-16 text-center">
@@ -111,6 +112,8 @@ function Editor() {
   const [patient, setPatient] = useState<Patient | null>(initial.patient);
   const [date, setDate] = useState(initial.today);
   const [body, setBody] = useState<DocBody>(() => withGuardian(initial.body, initial.patient));
+  // Ao repetir um documento, começa na mesma pasta dele.
+  const [folderId, setFolderId] = useState<string | null>(initial.folderId);
   const [templateDialog, setTemplateDialog] = useState(false);
   const [templateName, setTemplateName] = useState("");
 
@@ -120,10 +123,13 @@ function Editor() {
   const save = useMutation({
     mutationFn: () => {
       if (!patient) throw new Error("Escolha o paciente.");
-      return saveDocument({ clinicId, patientId: patient.id, kind, summary: summarize(body), content });
+      return saveDocument({ clinicId, patientId: patient.id, kind, summary: summarize(body), content, folderId });
     },
     onSuccess: async (id) => {
-      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["documents"] }),
+        queryClient.invalidateQueries({ queryKey: ["folders"] }),
+      ]);
       void navigate({ to: "/documentos/$id", params: { id }, search: { imprimir: true } });
     },
     onError: () => toast.error("Não foi possível salvar o documento. Confira a internet e tente de novo."),
@@ -225,7 +231,13 @@ function Editor() {
             </Field>
           </section>
 
-          <div className="sticky bottom-20 z-20 rounded-2xl border bg-card p-3 shadow-sheet lg:bottom-4">
+          <div className="sticky bottom-20 z-20 space-y-3 rounded-2xl border bg-card p-3 shadow-sheet lg:bottom-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="doc-folder" className="font-semibold">
+                Guardar na pasta
+              </label>
+              <FolderSelect id="doc-folder" clinicId={clinicId} value={folderId} onChange={setFolderId} className="flex-1" />
+            </div>
             <Button type="button" size="lg" className="w-full" onClick={submit} disabled={save.isPending}>
               <Printer aria-hidden="true" /> {save.isPending ? "Salvando..." : "Salvar e imprimir"}
             </Button>

@@ -18,7 +18,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { FolderSelect } from "@/components/folders";
 import { clinicQuery, documentQuery, myRoleQuery } from "@/lib/data";
+import { moveDocumentToFolder } from "@/lib/folders";
 import { formatDateShort, KIND_INFO } from "@/lib/documents";
 
 function Missing({ title }: { title: string }) {
@@ -89,6 +91,19 @@ function Documento() {
     onError: () => toast.error("Não foi possível excluir o documento."),
   });
 
+  const move = useMutation({
+    mutationFn: (folderId: string | null) => moveDocumentToFolder(id, folderId),
+    onSuccess: async (_, folderId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["document", id] }),
+        queryClient.invalidateQueries({ queryKey: ["documents"] }),
+        queryClient.invalidateQueries({ queryKey: ["folders"] }),
+      ]);
+      toast.success(folderId ? "Documento guardado na pasta." : "Documento tirado da pasta.");
+    },
+    onError: () => toast.error("Não foi possível mudar a pasta."),
+  });
+
   return (
     <div>
       <div className="print:hidden">
@@ -150,6 +165,20 @@ function Documento() {
               </AlertDialogContent>
             </AlertDialog>
           )}
+        </div>
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <label htmlFor="doc-folder" className="font-semibold">
+            Pasta
+          </label>
+          <FolderSelect
+            id="doc-folder"
+            clinicId={clinicId}
+            value={doc.folder_id ?? null}
+            disabled={move.isPending}
+            onChange={(folderId) => {
+              if (folderId !== (doc.folder_id ?? null)) move.mutate(folderId);
+            }}
+          />
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
           Na janela de impressão, escolha papel A4 e margens “Nenhuma” ou “Padrão”.

@@ -16,10 +16,10 @@ export function Field({ label, hint, children, htmlFor }: { label: string; hint?
   );
 }
 
-const chip =
+export const chip =
   "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 py-1.5 text-left text-[0.95rem] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring cursor-pointer";
-const chipOn = "border-primary bg-primary text-primary-foreground";
-const chipOff = "border-input bg-card text-foreground hover:bg-accent";
+export const chipOn = "border-primary bg-primary text-primary-foreground";
+export const chipOff = "border-input bg-card text-foreground hover:bg-accent";
 
 /** Botões de escolha única: tocar de novo desmarca quando `allowEmpty`. */
 export function Chips<T extends string>({

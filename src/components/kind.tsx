@@ -1,5 +1,6 @@
 import { ClipboardList, FileSignature, FileText, Pill, Stethoscope, UserCheck, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { FolderTag } from "@/components/folders";
 import type { DocumentListItem } from "@/lib/data";
 import { formatDateShort, KIND_INFO, KINDS, type Kind } from "@/lib/documents";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,16 @@ export function KindTiles({ patientId, compact }: { patientId?: string; compact?
   );
 }
 
-export function DocumentList({ rows, showPatient = true }: { rows: DocumentListItem[]; showPatient?: boolean }) {
+export function DocumentList({
+  rows,
+  showPatient = true,
+  folderNames,
+}: {
+  rows: DocumentListItem[];
+  showPatient?: boolean;
+  /** Nome de cada pasta pelo id, para mostrar a etiqueta da pasta em cada documento. */
+  folderNames?: ReadonlyMap<string, string>;
+}) {
   return (
     <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-soft">
       {rows.map((doc) => (
@@ -66,7 +76,10 @@ export function DocumentList({ rows, showPatient = true }: { rows: DocumentListI
                 {showPatient ? `${KIND_INFO[doc.kind].titulo}${doc.summary ? ` · ${doc.summary}` : ""}` : doc.summary}
               </span>
             </span>
-            <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{formatDateShort(doc.issued_on)}</span>
+            <span className="flex shrink-0 flex-col items-end gap-1">
+              <span className="text-sm tabular-nums text-muted-foreground">{formatDateShort(doc.issued_on)}</span>
+              {doc.folder_id && folderNames?.get(doc.folder_id) && <FolderTag name={folderNames.get(doc.folder_id) ?? ""} />}
+            </span>
           </Link>
         </li>
       ))}
